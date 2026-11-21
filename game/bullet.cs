@@ -1,24 +1,31 @@
 namespace TankGame;
  public  class Bullet
 {
-    /*
-    bool bullet1fired = false;
-    bool bullet2fired = false;
-    bool doubleBullet1 = false;
-    bool doubleBullet2 = false;
-    */
-
     public double X { get; private set; }
     public double Y { get; private set; }
     public double VX { get; private set; }
     public double VY { get; private set; }
     public bool BulletActive { get; private set; }
-
     public bool HitGround { get; private set; }
     public PointF ImpactPoint { get; private set; }
+    public float Radius{ get; private set; } 
+    public double currentWeight { get; private set; } 
+    public Color BulletColor { get; private set; }
 
-    public void Fire(PointF start, double angleDeg, double power)
+    public void Fire(PointF start, double angleDeg, double power, bool Heavy)
     {
+        if (Heavy)
+        {
+            Radius = Setting.Bullet2Radius;
+            currentWeight = Setting.weight2;
+            BulletColor = Color.HotPink;
+        }
+        else
+        {
+            Radius = Setting.Bullet1Radius;
+            currentWeight = Setting.weight1;
+            BulletColor = Color.LightBlue;
+        }
         X = start.X;
         Y = start.Y;
 
@@ -38,7 +45,7 @@ public void Update(int windowWidth, int windowHeight)
     {
         X += VX / Setting.BulletSubSteps;
         Y += VY / Setting.BulletSubSteps;
-        VY += Setting.Gravity / Setting.BulletSubSteps;
+        VY += currentWeight / Setting.BulletSubSteps;
 
         if (X < 0 || X >= windowWidth || Y >= windowHeight)
         {
@@ -62,8 +69,8 @@ public void Update(int windowWidth, int windowHeight)
     {
         if (BulletActive)
         {
-            using var brush = new SolidBrush(Color.Black);
-            float radius = Setting.BulletRadius; 
+            using var brush = new SolidBrush(BulletColor);
+            float radius = Radius; 
             g.FillEllipse(brush, (float)X - radius, (float)Y - radius, radius * 2, radius * 2);
         }
     }
@@ -77,7 +84,7 @@ public void Update(int windowWidth, int windowHeight)
     double vy = -power * Math.Sin(angleRad);
     double x = startX;
     double y = starty;
-    const double gravity = Setting.Gravity;
+    const double gravity = Setting.weight1;
     points.Add(new PointF((float)x, (float)y));
 
     while (x >= 0 && x < windowWidth && y <  Ground.GetHeight((int)x))

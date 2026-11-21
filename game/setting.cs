@@ -10,15 +10,44 @@ static class Setting
     public const double ChargeRate = 0.25;
     public const int MaxCharge = 30;
     public const int MinCharge = 4;
-    public const int HitDamage = 34;
     public const double Fuel = 60;
     public const double FuelPerTick = 0.3;
-    public const double Gravity = 0.5;
+
+    public const double weight1 = 0.5;
+    public const double weight2 = 0.75;
+    public const float Bullet1Radius = 7f;
+    public const float Bullet2Radius = 15f;
+    public const int Crater1Radius = 30;
+    public const int Crater2Radius = 30;
+    public const int HitDamage = 34;
+    public const int HeavyHitDamage = 68;
+    public const int HeavyBoxHeight = 20;
+    public const int HeavyBoxWidth = 40;
+
+
+
+
+
+
+
+
+
     public const int TiltReach = 40;
     public const double MaxTilt = 90;
     public const int BulletSubSteps = 4;
-    public const float BulletRadius = 7f;
-public const int HealthBarWidth = 400;
-public const int HealthBarHeight = 40;
-public const int HealthBarMargin = 30;
+    public const int ExplosionRadius = 50;
+    public const int ExplosionDuration = 20;
+    
+    
+    
+    
+    
+    
+    public const int HealthBarWidth = 400;
+    public const int HealthBarHeight = 40;
+    public const int HealthBarMargin = 30;
+    public const int RestartButtonWidth = 250;
+    public const int RestartButtonHeight = 60;
+
+    
 }

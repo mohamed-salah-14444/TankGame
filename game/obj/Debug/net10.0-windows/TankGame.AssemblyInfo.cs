@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TankGame")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a01f0f9e5bdd5780b3236b07bdc6e2c208b184ce")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0ecdef5624ca99c2f480fe7198e23514525ebc41")]
 [assembly: System.Reflection.AssemblyProductAttribute("TankGame")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TankGame")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
