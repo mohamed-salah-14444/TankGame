@@ -48,6 +48,23 @@ static class Setting
     public const int HealthBarMargin = 30;
     public const int RestartButtonWidth = 250;
     public const int RestartButtonHeight = 60;
+    public const int MenuButtonWidth = 300;
+    public const int MenuButtonHeight = 70;
+    public const int MenuButtonGap = 25;
+
+
+    public const int GrenadeCount = 5;
+    public const int HeavyGrenadeCount = 3;
+    public const int GrenadeDamage = 15;
+    public const int HeavyGrenadeDamage = 34;
+    public const float GrenadeRadius = 4f;
+    public const int GrenadeCraterRadius = 8;
+    public const int GrenadeExplosionRadius = 20;
+    public const int GrenadeUpSpeed = 5;
+    public const int GrenadeSpread = 2;
+    public const int GrenadeDelayTicks = 50;
+
+
 
     
 }

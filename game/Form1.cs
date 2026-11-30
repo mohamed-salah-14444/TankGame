@@ -20,6 +20,13 @@ public partial class Form1 : Form
 
     bool escHeld = false;
     bool escPressed = false;
+
+    Menu menu = new Menu();
+    bool inMenu = true;
+    bool upPressed = false;
+    bool downPressed = false;
+    bool enterPressed = false;
+    bool mPressed = false;
     private const int GroundLevel = 680;
     private const int amplitude = 60;
 
@@ -66,6 +73,30 @@ public partial class Form1 : Form
     }
     void GameTimer_Tick(object? sender, EventArgs e)
     {
+        if (inMenu)
+        {
+            MenuChoice choice = menu.Update(upPressed, downPressed, enterPressed);
+            upPressed = false;
+            downPressed = false;
+            enterPressed = false;
+            mPressed = false;
+            escPressed = false;
+            fPressed = false;
+
+            if (choice == MenuChoice.Play)
+            {
+                StartNewGame();
+                inMenu = false;
+            }
+            else if (choice == MenuChoice.Exit)
+            {
+                Close();
+                return;
+            }
+            Invalidate();
+            return;
+        }
+
         game.Update(leftheld, rightheld, upheld, downheld, spaceHeld, fPressed , escPressed, ClientSize.Width, ClientSize.Height);
         fPressed = false;
         escPressed = false;
@@ -73,12 +104,22 @@ public partial class Form1 : Form
         {
             StartNewGame();
         }
+        if (mPressed && (game.Phase == Phase.GameOver || game.Paused))
+        {
+            inMenu = true;
+        }
+        mPressed = false;
         Invalidate();
     }
 
     void Form1_Paint(object? sender, PaintEventArgs e)
     {
         e.Graphics.DrawImage(background, 0, 0, ClientSize.Width, ClientSize.Height);
+        if (inMenu)
+        {
+            menu.Draw(e.Graphics, ClientSize.Width, ClientSize.Height);
+            return;
+        }
         Ground.Draw(e.Graphics, ClientSize.Height);
         game.Draw(e.Graphics, ClientSize.Width, ClientSize.Height);
 
@@ -96,8 +137,18 @@ public partial class Form1 : Form
     {
         if (e.KeyCode == Keys.Left) leftheld = true;
         if (e.KeyCode == Keys.Right) rightheld = true;
-        if (e.KeyCode == Keys.Up) upheld = true;
-        if (e.KeyCode == Keys.Down) downheld = true;
+        if (e.KeyCode == Keys.Up)
+        {
+            if (!upheld) upPressed = true;
+            upheld = true;
+        }
+        if (e.KeyCode == Keys.Down)
+        {
+            if (!downheld) downPressed = true;
+            downheld = true;
+        }
+        if (e.KeyCode == Keys.Enter) enterPressed = true;
+        if (e.KeyCode == Keys.M) mPressed = true;
 
         if (e.KeyCode == Keys.Space) spaceHeld = true;
         if (e.KeyCode == Keys.F)
