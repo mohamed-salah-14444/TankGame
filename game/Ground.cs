@@ -67,7 +67,7 @@ public static void Initialize(int width, int baseLevel, int amplitude, double wa
     {
         for (int x = 0; x < Heights.Length; x++)
         {
-            g.FillRectangle(Brushes.SaddleBrown, x, Heights[x], 1, windowHeight - Heights[x]);
+            g.FillRectangle(Brushes.MidnightBlue, x, Heights[x], 1, windowHeight - Heights[x]);
         }
     }
 }

@@ -48,6 +48,34 @@ static class Setting
     public const int HealthBarMargin = 30;
     public const int RestartButtonWidth = 250;
     public const int RestartButtonHeight = 60;
+    public const int MenuButtonWidth = 300;
+    public const int MenuButtonHeight = 70;
+    public const int MenuButtonGap = 25;
+
+    public const string ComPort = "COM7";       // change to your ESP32's port (Device Manager)
+    public const int BaudRate = 115200;         // must equal Serial.begin on the ESP32
+    public const int SerialReadTimeoutMs = 20;  // how long one ReadLine may wait
+    public const int JoystickCenter = 2048;     // stick at rest (12-bit ADC)
+    public const int SignalTimeoutMs = 500;     // no good packet for this long = controller lost
+    public const int ReconnectIntervalMs = 1000; // how often to try to open the port again
+    public const int HudY = 20;                 // top of the phase / turn box
+    public const int HudWidth = 360;
+    public const int HudHeight = 80;
+    public const int JoystickDeadZone = 600;    // how far from the centre before it counts as "pushed"
+
+
+    public const int GrenadeCount = 5;
+    public const int HeavyGrenadeCount = 3;
+    public const int GrenadeDamage = 15;
+    public const int HeavyGrenadeDamage = 34;
+    public const float GrenadeRadius = 4f;
+    public const int GrenadeCraterRadius = 8;
+    public const int GrenadeExplosionRadius = 20;
+    public const int GrenadeUpSpeed = 5;
+    public const int GrenadeSpread = 2;
+    public const int GrenadeDelayTicks = 50;
+
+
 
     
 }

@@ -1,5 +1,5 @@
 namespace TankGame;
-enum Phase { Aiming, Charging, InFlight , GameOver }
+enum Phase { Aiming, Charging, InFlight, Grenades, Paused, ControllerLost, GameOver }
 
 class Game
 {
@@ -10,15 +10,63 @@ class Game
     public double Power { get; private set; } = Setting.MinCharge;
     public int powerDirection = 1;
     public int Winner { get; private set; }
-    public int FlashPositionx { get; private set; } 
-    public int FlashPositiony { get; private set; }
-    public int ExplosionTimer { get; private set; } = 0;
-    public bool Paused { get; private set; } = false;
+    List<Flash> flashes = new List<Flash>();
     public int HeavyOwner { get; private set; } = -1;
     public bool CurrentBulletHeavy ;
     public bool BoxAvelable { get; private set; } = true;
+    List<Grenade> grenades = new List<Grenade>();
+    public bool grenadesWaiting{ get; private set; }
+
+    public int grenadeDelay { get; private set; }
+
+    public int grenadeSpawnX { get; private set; }
+    public int grenadeSpawnY { get; private set; }
+    public bool grenadeSpawnHeavy { get; private set; }
+
+
 
     public Tank Active => Tanks[CurrentTank];
+
+
+    Phase phaseBeforePause = Phase.Aiming;  
+
+    public Phase PlayPhase => (Phase == Phase.Paused || Phase == Phase.ControllerLost) ? phaseBeforePause : Phase;
+
+    void ChangeState(Phase next)
+    {
+        if (next == Phase) return;
+        System.Diagnostics.Debug.WriteLine($"{Phase} -> {next}");
+        Phase = next;
+    }
+
+    public void TogglePause()
+    {
+        if (Phase == Phase.Paused)
+        {
+            ChangeState(phaseBeforePause);
+        }
+        else if (Phase != Phase.GameOver  && Phase != Phase.ControllerLost)
+        {
+            phaseBeforePause = Phase;
+            ChangeState(Phase.Paused);
+        }
+    }
+
+    // ---- Controller-lost skeleton (fill in the TODOs) ----
+    public void EnterControllerLost()
+    {
+        if (Phase == Phase.GameOver || Phase == Phase.ControllerLost)
+            return;
+        if (Phase != Phase.Paused)
+            phaseBeforePause = Phase;
+        ChangeState(Phase.ControllerLost);
+    }
+
+    public void ResumeAfterControllerLost()
+    {
+        if (Phase != Phase.ControllerLost) return;
+        ChangeState(phaseBeforePause);
+    }
 
     public Rectangle GetRestartButton(int windowWidth, int windowHeight)
     {
@@ -39,17 +87,31 @@ class Game
         CurrentTank  = 0;
     }
 
+    public void SpawnGrenades(int x, int y, bool heavy)
+    {
+        int count = heavy ? Setting.HeavyGrenadeCount : Setting.GrenadeCount;
+        for (int i = 0; i < count; i++)
+        {
+            double vx = (i - (count - 1) / 2.0) * Setting.GrenadeSpread;
+            double vy = -Setting.GrenadeUpSpeed;
+            grenades.Add(new Grenade(x, y, vx, vy));
+        }
+
+    }
+
+
 public void Update(bool left, bool right, bool up, bool down, bool space, bool F, bool esc, int windowWidth, int windowHeight)
 {
     if (Phase != Phase.GameOver && esc)
         {
-            Paused = !Paused;
+            TogglePause();
         }
-    if (Paused) return;
+    if (Phase == Phase.Paused) return;
 
-    if (ExplosionTimer > 0) ExplosionTimer--;
+    foreach (var flash in flashes) flash.Update();
+    flashes.RemoveAll(f => f.Done);
     if (Phase == Phase.GameOver) return;
-    if (Phase != Phase.InFlight)
+    if (Phase == Phase.Aiming || Phase == Phase.Charging)
     {
         int prevX = Active.x;
         if (left) Active.Move(-1, windowWidth);
@@ -67,7 +129,7 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
                 EndTurn();
                 return;
             }
-        Phase = space ? Phase.Charging : Phase.Aiming;
+        ChangeState (space ? Phase.Charging : Phase.Aiming);
     }
 
     if (Phase == Phase.Charging)
@@ -80,12 +142,12 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
         }
     }
 
-    if (Phase != Phase.InFlight && F)
+    if ((Phase == Phase.Aiming || Phase == Phase.Charging) && F)
     {
         CurrentBulletHeavy = (HeavyOwner == CurrentTank);
 
         Bullet.Fire(Active.GetBarrelTip(), Active.angle, Power, CurrentBulletHeavy);
-        Phase = Phase.InFlight;
+        ChangeState(Phase.InFlight);
         if (CurrentBulletHeavy) HeavyOwner = -1; 
     }
 
@@ -117,7 +179,7 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
                 if (tank.TakeDamage(CurrentBulletHeavy ? Setting.HeavyHitDamage : Setting.HitDamage))
                 {
                     Winner = 1 - i;
-                    Phase = Phase.GameOver;
+                    ChangeState(Phase.GameOver);
                 }
                 else
                 {
@@ -127,39 +189,107 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             }
         }
 
+
         if (!Bullet.BulletActive)
+        {
+            if (Bullet.HitGround)
             {
-                if (Bullet.HitGround)
-                
-                    Explode((int)Bullet.ImpactPoint.X, (int)Bullet.ImpactPoint.Y, CurrentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
-             
-            EndTurn();
+                Explode((int)Bullet.ImpactPoint.X, (int)Bullet.ImpactPoint.Y, CurrentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
+                grenadeSpawnX = (int)Bullet.ImpactPoint.X;
+                grenadeSpawnY = (int)Bullet.ImpactPoint.Y;
+                grenadeSpawnHeavy = CurrentBulletHeavy;
+
+                grenadeDelay = Setting.ExplosionDuration + Setting.GrenadeDelayTicks;
+                grenadesWaiting = true;
+
+                ChangeState(Phase.Grenades);
             }
+            else
+            {
+                EndTurn();
+            }
+        }
+    }
+        if (Phase == Phase.Grenades)
+        {
+            if (grenadesWaiting && grenadeDelay > 0)
+            {
+                    grenadeDelay--;
+                if (grenadeDelay <= 0) 
+                {
+                    SpawnGrenades(grenadeSpawnX, grenadeSpawnY, grenadeSpawnHeavy);
+                    grenadesWaiting = false;    
+                }
+            }
+            foreach (var grenade in grenades)
+            {
+                grenade.Update(windowWidth, windowHeight);
+            }
+            foreach (var grenade in grenades)
+                {
+                    if (!grenade.Active) continue;
+
+                    var grenadeRect = new RectangleF(
+                        (float)(grenade.X - Setting.GrenadeRadius),
+                        (float)(grenade.Y - Setting.GrenadeRadius),
+                        Setting.GrenadeRadius * 2,
+                        Setting.GrenadeRadius * 2);
+                    for (int i = 0; i < Tanks.Length; i++)
+                    {
+                        var tank = Tanks[i];
+                        var tankRect = new RectangleF(tank.x, tank.y, tank.width, tank.height);
+
+                        if (grenadeRect.IntersectsWith(tankRect))
+                        {
+                            Explode((int)grenade.X, (int)grenade.Y, Setting.GrenadeCraterRadius, Setting.GrenadeExplosionRadius);
+                            bool dead =(tank.TakeDamage(grenadeSpawnHeavy ? Setting.HeavyGrenadeDamage : Setting.GrenadeDamage));
+                            grenade.Kill();
+                            if (dead)
+                            {
+                                Winner = 1 - i;
+                                ChangeState(Phase.GameOver);
+                                return;
+                            }
+                            break;   
+
+                        }
+                    
+                    }
+                }
+
+            foreach (var grenade in grenades)
+            {
+                if (!grenade.HitGround) continue;
+                Explode((int)grenade.X, (int)grenade.Y, Setting.GrenadeCraterRadius, Setting.GrenadeExplosionRadius);
+            }
+
+            grenades.RemoveAll(g => !g.Active);
+
+            if (!grenadesWaiting && grenades.Count == 0)
+                EndTurn();
         
 
-    }
+        
 
-    foreach (var tank in Tanks)
-    {
-        tank.UpdateY();
-    }
+        }
+        foreach (var tank in Tanks)
+        {
+            tank.UpdateY();
+        }
 }
     void EndTurn()
     {
         CurrentTank = 1 - CurrentTank;
         Power = Setting.MinCharge;
         powerDirection = 1;
-        Phase = Phase.Aiming;
-
+        ChangeState(Phase.Aiming);
+        grenades.Clear();
+        grenadesWaiting = false;
     }
-    void Explode(int x, int y, int craterRadius )
+    void Explode(int x, int y, int craterRadius, int flashRadius = Setting.ExplosionRadius)
     {
-        FlashPositionx = x;
-        FlashPositiony = y;
-        ExplosionTimer = Setting.ExplosionDuration;
-        Ground.Dig(x, y, craterRadius); 
-
-
+        flashes.Add(new Flash(x, y, flashRadius));
+        Ground.Dig(x, y, craterRadius);
     }
     
     public void Draw(Graphics g, int windowWidth, int windowHeight)
@@ -180,13 +310,13 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             Tank t = Tanks[i];
             float cx = t.x + t.width / 2f;
             float cy = t.y - 30;
-            float outerR = 9f;          // Size of the star points
-            float innerR = outerR * 0.45f; // How deep the inner corners go
+            float outerR = 9f;          
+            float innerR = outerR * 0.45f; 
 
             PointF[] starPoints = new PointF[10];
             for (int k = 0; k < 10; k++)
             {
-                double angle = -Math.PI / 2 + k * Math.PI / 5; // Starts pointing straight up
+                double angle = -Math.PI / 2 + k * Math.PI / 5;
                 float rad = (k % 2 == 0) ? outerR : innerR;
                 starPoints[k] = new PointF(
                     cx + (float)(Math.Cos(angle) * rad),
@@ -197,7 +327,7 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             g.FillPolygon(Brushes.HotPink, starPoints);
             g.DrawPolygon(Pens.Black, starPoints);
         }
-        if (Phase == Phase.Aiming || Phase == Phase.Charging)
+        if (PlayPhase == Phase.Aiming || PlayPhase == Phase.Charging)
         {
             PointF tip = Active.GetBarrelTip();
             List<PointF> path = Bullet.GetTrajectory(tip.X, tip.Y, Active.angle, Power, windowWidth);
@@ -211,21 +341,17 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             }
         }
 
-        if (Phase == Phase.InFlight)
+        if (PlayPhase == Phase.InFlight)
             Bullet.Draw(g);
+
+        foreach (var grenade in grenades)
+            grenade.Draw(g);
 
         float barY = Setting.HealthBarMargin;
         DrawHealthBar(g, Tanks[0], Setting.HealthBarMargin, barY);
         DrawHealthBar(g, Tanks[1], windowWidth - Setting.HealthBarMargin - Setting.HealthBarWidth, barY);
-        if (ExplosionTimer > 0)
-        {
-            float progress = 1f - ((float)ExplosionTimer / Setting.ExplosionDuration);
-            float radius = progress * Setting.ExplosionRadius;
-            int alpha = Math.Clamp((int)((1f - progress) * 255), 0, 255);
-
-            using var brush = new SolidBrush(Color.FromArgb(alpha, Color.OrangeRed));
-            g.FillEllipse(brush, FlashPositionx - radius, FlashPositiony - radius, radius * 2, radius * 2);
-}
+        DrawHud(g, windowWidth);
+        foreach (var flash in flashes) flash.Draw(g);
         if (Phase == Phase.GameOver)
         {
             using StringFormat center = new StringFormat
@@ -248,9 +374,13 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
 
             using Font btnFont = new Font("Arial", 16, FontStyle.Bold);
             g.DrawString(" Press R to Restart", btnFont, Brushes.White, restartBtn, center);
+
+            Rectangle menuHintBox = new Rectangle(0, restartBtn.Bottom + 10, windowWidth, 40);
+            g.DrawString("M - Main Menu", btnFont, Brushes.LightGray, menuHintBox, center);
             }
 
-            if (Paused)
+            // PAUSED is drawn by Form1 as a Menu (pauseMenu), so it can be used with the joystick
+            if (Phase == Phase.ControllerLost)
             {
                 using var overlayBrush = new SolidBrush(Color.FromArgb(150, Color.Black));
                 g.FillRectangle(overlayBrush, 0, 0, windowWidth, windowHeight);
@@ -264,15 +394,88 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
                 float centerX = windowWidth / 2f;
                 float centerY = windowHeight / 2f;
 
-                using var pauseTitleFont = new Font("Arial", 48, FontStyle.Bold);
-                g.DrawString("PAUSED", pauseTitleFont, Brushes.White, centerX, centerY - 30, centerFormat);
+                using var controllerLostTitleFont = new Font("Arial", 48, FontStyle.Bold);
+                g.DrawString("CONTROLLER LOST", controllerLostTitleFont, Brushes.White, centerX, centerY - 30, centerFormat);
 
-                using var pauseSubFont = new Font("Arial", 18, FontStyle.Regular);
-                g.DrawString("Esc - Resume", pauseSubFont, Brushes.LightGray, centerX, centerY + 35, centerFormat);
-                g.DrawString("R - Restart", pauseSubFont, Brushes.LightGray, centerX, centerY + 65, centerFormat);
+                using var controllerLostSubFont = new Font("Arial", 18, FontStyle.Regular);
+                g.DrawString("Reconnect, then press button or Enter to continue", controllerLostSubFont, Brushes.LightGray, centerX, centerY + 5, centerFormat);
+
+                g.DrawString("R - Restart", controllerLostSubFont, Brushes.LightGray, centerX, centerY + 35, centerFormat);
+                g.DrawString("M - Main Menu", controllerLostSubFont, Brushes.LightGray, centerX, centerY + 65, centerFormat);
             }
         }
-    
+
+
+    string PhaseText(Phase p)
+    {
+        switch (p)
+        {
+            case Phase.Aiming:
+                return "AIMING";
+            case Phase.Charging:
+                return "CHARGING";
+            case Phase.InFlight:
+                return "SHOT IN FLIGHT";
+            case Phase.Grenades:
+                return "GRENADES";
+            case Phase.Paused:
+                return "PAUSED";
+            case Phase.ControllerLost:
+                return "CONTROLLER LOST";
+            case Phase.GameOver:
+                return "GAME OVER";
+            default:
+                return "";
+        }
+    }
+
+    Color PhaseColor(Phase p)
+    {
+        switch (p)
+        {
+            case Phase.Aiming:
+                return Color.LimeGreen;
+            case Phase.Charging:
+                return Color.Orange;
+            case Phase.InFlight:
+            case Phase.Grenades:
+                return Color.LightGray;
+            case Phase.Paused:
+                return Color.Yellow;
+            case Phase.ControllerLost:
+            case Phase.GameOver:
+                return Color.Red;
+            default:
+                return Color.White;
+        }
+    }
+
+    void DrawHud(Graphics g, int windowWidth)
+    {
+        Rectangle box = new Rectangle((windowWidth - Setting.HudWidth) / 2, Setting.HudY, Setting.HudWidth, Setting.HudHeight);
+
+        using var boxBrush = new SolidBrush(Color.FromArgb(150, Color.Black));
+        g.FillRectangle(boxBrush, box);
+
+        using var stripBrush = new SolidBrush(Active.bodyColor);
+        g.FillRectangle(stripBrush, box.X, box.Y, 10, box.Height);
+
+        using var center = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center
+        };
+        using Font turnFont = new Font("Arial", 18, FontStyle.Bold);
+        using Font phaseFont = new Font("Arial", 16, FontStyle.Bold);
+
+        Rectangle line1 = new Rectangle(box.X, box.Y + 5, box.Width, box.Height / 2 - 5);
+        Rectangle line2 = new Rectangle(box.X, box.Y + box.Height / 2, box.Width, box.Height / 2 - 5);
+
+        g.DrawString("PLAYER " + (CurrentTank + 1) + "'S TURN", turnFont, Brushes.White, line1, center);
+
+        using var phaseBrush = new SolidBrush(PhaseColor(Phase));
+        g.DrawString(PhaseText(Phase), phaseFont, phaseBrush, line2, center);
+    }
 
     void DrawHealthBar(Graphics g, Tank t, float x, float y)
     {
