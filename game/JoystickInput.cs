@@ -5,11 +5,10 @@ namespace TankGame;
 
 enum LinkState { NotConnected, Connected, Lost }
 
-class JoystickInput
+class JoystickInput : IController
 {
     SerialPort? port;
 
-    // ---- Controller-lost skeleton (fill in the TODOs) ----
     public LinkState State { get; private set; } = LinkState.NotConnected;
     public bool JustLost { get; private set; }         
     Stopwatch sinceLastPacket = new Stopwatch();        
@@ -26,7 +25,6 @@ class JoystickInput
         }
     }
 
-    public bool Connected => port != null && port.IsOpen;
     public bool Left => X <  Setting.JoystickCenter - Setting.JoystickDeadZone;
     public bool Right => X > Setting.JoystickCenter + Setting.JoystickDeadZone;
     public bool Up => Y < Setting.JoystickCenter - Setting.JoystickDeadZone;
@@ -35,7 +33,8 @@ class JoystickInput
     public int X { get; private set; } = Setting.JoystickCenter;
     public int Y { get; private set; } = Setting.JoystickCenter;
     public bool Button { get; private set; }
-    public bool Pause { get; private set; }     // the pause push button (replaces Esc)
+    public bool Fire => Button;
+    public bool Pause { get; private set; }
 
     public void Open()
     {   try
@@ -66,7 +65,6 @@ class JoystickInput
     {
         JustLost = false;
 
-        // Cable pulled: .NET closes the port by itself, so this must be checked BEFORE the retry block
         if (State == LinkState.Connected && (port == null || !port.IsOpen))
             MarkLost("port is no longer open");
 

@@ -1,11 +1,11 @@
 namespace TankGame;  
  class Tank
 {  
-     public int x { get; set; }
+    public int x { get; private set; }
     public int y { get; private set; }
     public int width { get; }
     public int height { get; }
-    public double angle { get; set; }
+    public double angle { get; private set; }
     public int health { get; private set; }
     public Color bodyColor { get;  }
     public double Fuel { get; private set; }
@@ -104,10 +104,11 @@ namespace TankGame;
 
     }
 
-    public void Refuel()
+    public void MoveBack(int previousX)
     {
-        Fuel = Setting.Fuel;
+        x = previousX;
     }
+
 
         
 }

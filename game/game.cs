@@ -8,12 +8,12 @@ class Game
     public int CurrentTank { get; private set; }
     public Phase Phase { get; private set; } = Phase.Aiming;
     public double Power { get; private set; } = Setting.MinCharge;
-    public int powerDirection = 1;
+    int powerDirection = 1;
     public int Winner { get; private set; }
     List<Flash> flashes = new List<Flash>();
     public int HeavyOwner { get; private set; } = -1;
-    public bool CurrentBulletHeavy ;
-    public bool BoxAvelable { get; private set; } = true;
+    bool currentBulletHeavy;
+    public bool BoxAvailable { get; private set; } = true;
     List<Grenade> grenades = new List<Grenade>();
     public bool grenadesWaiting{ get; private set; }
 
@@ -52,7 +52,6 @@ class Game
         }
     }
 
-    // ---- Controller-lost skeleton (fill in the TODOs) ----
     public void EnterControllerLost()
     {
         if (Phase == Phase.GameOver || Phase == Phase.ControllerLost)
@@ -87,14 +86,14 @@ class Game
         CurrentTank  = 0;
     }
 
-    public void SpawnGrenades(int x, int y, bool heavy)
+    void SpawnGrenades(int x, int y, bool heavy)
     {
         int count = heavy ? Setting.HeavyGrenadeCount : Setting.GrenadeCount;
         for (int i = 0; i < count; i++)
         {
             double vx = (i - (count - 1) / 2.0) * Setting.GrenadeSpread;
             double vy = -Setting.GrenadeUpSpeed;
-            grenades.Add(new Grenade(x, y, vx, vy));
+            grenades.Add(new Grenade(x, y, vx, vy, heavy));
         }
 
     }
@@ -121,11 +120,11 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
 
         Tank other = Tanks[1 - CurrentTank];
         if (Active.x < other.x + other.width && Active.x + Active.width > other.x)
-            Active.x = prevX;   
-        if (BoxAvelable && GetBoxRect(windowWidth).IntersectsWith(new RectangleF(Active.x, Active.y, Active.width, Active.height)))
+            Active.MoveBack(prevX);
+        if (BoxAvailable && GetBoxRect(windowWidth).IntersectsWith(new RectangleF(Active.x, Active.y, Active.width, Active.height)))
             {
                 HeavyOwner = CurrentTank;
-                BoxAvelable = false;
+                BoxAvailable = false;
                 EndTurn();
                 return;
             }
@@ -144,60 +143,52 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
 
     if ((Phase == Phase.Aiming || Phase == Phase.Charging) && F)
     {
-        CurrentBulletHeavy = (HeavyOwner == CurrentTank);
+        currentBulletHeavy = (HeavyOwner == CurrentTank);
 
-        Bullet.Fire(Active.GetBarrelTip(), Active.angle, Power, CurrentBulletHeavy);
+        Bullet.Fire(Active.GetBarrelTip(), Active.angle, Power, currentBulletHeavy);
         ChangeState(Phase.InFlight);
-        if (CurrentBulletHeavy) HeavyOwner = -1; 
+        if (currentBulletHeavy) HeavyOwner = -1; 
     }
 
     if (Phase == Phase.InFlight)
     {
         Bullet.Update(windowWidth, windowHeight);
 
-        var bulletRect = new RectangleF(
-            (float)(Bullet.X - Bullet.Radius),
-            (float)(Bullet.Y - Bullet.Radius),
-            Bullet.Radius * 2,
-            Bullet.Radius * 2);
-
-        if (BoxAvelable && bulletRect.IntersectsWith(GetBoxRect(windowWidth)))
+        if (BoxAvailable && Bullet.Bounds.IntersectsWith(GetBoxRect(windowWidth)))
         {
             HeavyOwner = CurrentTank;
-            BoxAvelable = false;
+            BoxAvailable = false;
+            Bullet.Kill();
             EndTurn();
             return;
         }
-        for (int i = 0; i < Tanks.Length; i++)
-        {
-            var tank = Tanks[i];
-            var tankRect = new RectangleF(tank.x, tank.y, tank.width, tank.height);
 
-            if (bulletRect.IntersectsWith(tankRect))
+        int hit = HitsTank(Bullet);
+        if (hit != -1)
+        {
+            Explode((int)Bullet.X, (int)Bullet.Y, currentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
+            if (Bullet.OnHit(Tanks[hit]))
             {
-                Explode((int)Bullet.X, (int)Bullet.Y, CurrentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
-                if (tank.TakeDamage(CurrentBulletHeavy ? Setting.HeavyHitDamage : Setting.HitDamage))
-                {
-                    Winner = 1 - i;
-                    ChangeState(Phase.GameOver);
-                }
-                else
-                {
-                    EndTurn();
-                }
-                return;
+                Winner = 1 - hit;
+                ChangeState(Phase.GameOver);
             }
+            else
+            {
+                EndTurn();
+            }
+            return;
         }
 
 
-        if (!Bullet.BulletActive)
+
+        if (!Bullet.Active)
         {
             if (Bullet.HitGround)
             {
-                Explode((int)Bullet.ImpactPoint.X, (int)Bullet.ImpactPoint.Y, CurrentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
+                Explode((int)Bullet.ImpactPoint.X, (int)Bullet.ImpactPoint.Y, currentBulletHeavy ? Setting.Crater2Radius : Setting.Crater1Radius);
                 grenadeSpawnX = (int)Bullet.ImpactPoint.X;
                 grenadeSpawnY = (int)Bullet.ImpactPoint.Y;
-                grenadeSpawnHeavy = CurrentBulletHeavy;
+                grenadeSpawnHeavy = currentBulletHeavy;
 
                 grenadeDelay = Setting.ExplosionDuration + Setting.GrenadeDelayTicks;
                 grenadesWaiting = true;
@@ -225,37 +216,23 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             {
                 grenade.Update(windowWidth, windowHeight);
             }
+
             foreach (var grenade in grenades)
+            {
+                if (!grenade.Active) continue;
+
+                int hit = HitsTank(grenade);
+                if (hit == -1) continue;
+
+                Explode((int)grenade.X, (int)grenade.Y, Setting.GrenadeCraterRadius, Setting.GrenadeExplosionRadius);
+                if (grenade.OnHit(Tanks[hit]))
                 {
-                    if (!grenade.Active) continue;
-
-                    var grenadeRect = new RectangleF(
-                        (float)(grenade.X - Setting.GrenadeRadius),
-                        (float)(grenade.Y - Setting.GrenadeRadius),
-                        Setting.GrenadeRadius * 2,
-                        Setting.GrenadeRadius * 2);
-                    for (int i = 0; i < Tanks.Length; i++)
-                    {
-                        var tank = Tanks[i];
-                        var tankRect = new RectangleF(tank.x, tank.y, tank.width, tank.height);
-
-                        if (grenadeRect.IntersectsWith(tankRect))
-                        {
-                            Explode((int)grenade.X, (int)grenade.Y, Setting.GrenadeCraterRadius, Setting.GrenadeExplosionRadius);
-                            bool dead =(tank.TakeDamage(grenadeSpawnHeavy ? Setting.HeavyGrenadeDamage : Setting.GrenadeDamage));
-                            grenade.Kill();
-                            if (dead)
-                            {
-                                Winner = 1 - i;
-                                ChangeState(Phase.GameOver);
-                                return;
-                            }
-                            break;   
-
-                        }
-                    
-                    }
+                    Winner = 1 - hit;
+                    ChangeState(Phase.GameOver);
+                    return;
                 }
+            }
+                    
 
             foreach (var grenade in grenades)
             {
@@ -267,10 +244,6 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
 
             if (!grenadesWaiting && grenades.Count == 0)
                 EndTurn();
-        
-
-        
-
         }
         foreach (var tank in Tanks)
         {
@@ -291,13 +264,36 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
         flashes.Add(new Flash(x, y, flashRadius));
         Ground.Dig(x, y, craterRadius);
     }
+
+    int HitsTank(Projectile p)
+    {
+        for (int i = 0; i < Tanks.Length; i++)
+        {
+            var tank = Tanks[i];
+            var tankRect = new RectangleF(tank.x, tank.y, tank.width, tank.height);
+            if (p.Bounds.IntersectsWith(tankRect))
+                return i;
+        }
+        return -1;  
+    }
+
+    List<Projectile> Projectiles
+    {
+        get
+        {
+            var projectiles = new List<Projectile>();
+            projectiles.Add(Bullet);
+            projectiles.AddRange(grenades);
+            return projectiles;
+        }
+    }
     
     public void Draw(Graphics g, int windowWidth, int windowHeight)
     {
         foreach (var tank in Tanks)
             tank.Draw(g);
 
-        if (BoxAvelable)
+        if (BoxAvailable)
         {
             RectangleF box = GetBoxRect(windowWidth);
             g.FillRectangle(Brushes.Gold, box.X, box.Y, box.Width, box.Height);
@@ -330,7 +326,8 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
         if (PlayPhase == Phase.Aiming || PlayPhase == Phase.Charging)
         {
             PointF tip = Active.GetBarrelTip();
-            List<PointF> path = Bullet.GetTrajectory(tip.X, tip.Y, Active.angle, Power, windowWidth);
+            double previewGravity = HeavyOwner == CurrentTank ? Setting.weight2 : Setting.weight1;
+            List<PointF> path = Bullet.GetTrajectory(tip.X, tip.Y, Active.angle, Power, previewGravity, windowWidth);
             if (path.Count > 1)
             {
                 using Pen pen = new Pen(Color.FromArgb(180, Color.Cyan), 2)
@@ -341,11 +338,12 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             }
         }
 
-        if (PlayPhase == Phase.InFlight)
-            Bullet.Draw(g);
+        if (PlayPhase == Phase.InFlight || PlayPhase == Phase.Grenades)
+        {
+            foreach (Projectile p in Projectiles)
+                p.Draw(g);
+        }
 
-        foreach (var grenade in grenades)
-            grenade.Draw(g);
 
         float barY = Setting.HealthBarMargin;
         DrawHealthBar(g, Tanks[0], Setting.HealthBarMargin, barY);
@@ -379,7 +377,6 @@ public void Update(bool left, bool right, bool up, bool down, bool space, bool F
             g.DrawString("M - Main Menu", btnFont, Brushes.LightGray, menuHintBox, center);
             }
 
-            // PAUSED is drawn by Form1 as a Menu (pauseMenu), so it can be used with the joystick
             if (Phase == Phase.ControllerLost)
             {
                 using var overlayBrush = new SolidBrush(Color.FromArgb(150, Color.Black));

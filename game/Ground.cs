@@ -1,8 +1,6 @@
 namespace TankGame;
  class Ground
 {
-    // Each value is the screen Y of the ground surface in that column.
-    // Y grows downward, so a smaller value means higher ground.
     public static int[] Heights { get; private set; } = Array.Empty<int>();
 
 public static void Initialize(int width, int baseLevel, int amplitude, double waves)
@@ -45,19 +43,14 @@ public static void Initialize(int width, int baseLevel, int amplitude, double wa
     }
     public static void Dig(int centerX, int centerY, int radius)
 {
-    // TODO: loop x from centerX - radius to centerX + radius
     for (int x = centerX - radius; x <= centerX + radius; x++)
     {
-        // TODO: skip any x outside the array (0 .. Heights.Length - 1)
         if (x < 0 || x >= Heights.Length) continue;
 
-        // TODO: dx = x - centerX
         int dx = x - centerX;
 
-        // TODO: bottomY = centerY + sqrt(radius * radius - dx * dx)
         int bottomY = centerY + (int)Math.Sqrt(radius * radius - dx * dx);
 
-        // TODO: if Heights[x] is above bottomY (smaller number), set Heights[x] = bottomY
         if (Heights[x] < bottomY)
             Heights[x] = bottomY;
     }

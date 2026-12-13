@@ -8,18 +8,14 @@ public partial class Form1 : Form
     Tank tank2 = null!;
     Game game = null!;
 
-    bool leftheld = false;
-    bool rightheld = false;
     bool upheld = false;
     bool downheld = false;
-    bool spaceHeld = false;
     bool fHeld = false;
     bool fPressed = false;
 
     bool rHeld = false;
 
-    bool escHeld = false;
-    bool escPressed = false;
+    bool pauseWasDown = false;
 
     Menu menu = new Menu("TANK GAME",
         new[] { "Play", "Exit" },
@@ -28,10 +24,11 @@ public partial class Form1 : Form
         new[] { "Resume", "Restart", "Main Menu" },
         new[] { MenuChoice.Resume, MenuChoice.Restart, MenuChoice.MainMenu });
     JoystickInput joystick = new JoystickInput();
+    KeyboardController keyboard = new KeyboardController();
+    List<IController> controllers = new List<IController>();
     bool joyButtonWasDown = false;
     bool joyUpWasDown = false;
     bool joyDownWasDown = false;
-    bool joyPauseWasDown = false;  
     bool inMenu = true;
     bool upPressed = false;
     bool downPressed = false;
@@ -52,11 +49,14 @@ public partial class Form1 : Form
 
         game = new Game(tank1, tank2);
 
-        leftheld = false;
-        rightheld = false;
+        ReleaseKeys();
+    }
+
+    void ReleaseKeys()
+    {
+        keyboard.ReleaseAll();
         upheld = false;
         downheld = false;
-        spaceHeld = false;
         fHeld = false;
         rHeld = false;
     }
@@ -72,9 +72,13 @@ public partial class Form1 : Form
         Paint += Form1_Paint;
         KeyDown += Form1_KeyDown;
         KeyUp += Form1_KeyUp;
+        Deactivate += (s, e) => ReleaseKeys();
 
         string path = Path.Combine(AppContext.BaseDirectory, "images", "background.jpg");
         background = Image.FromFile(path);
+
+        controllers.Add(keyboard);
+        controllers.Add(joystick);
 
         StartNewGame();
         joystick.Open();
@@ -93,8 +97,9 @@ public partial class Form1 : Form
         bool joyDownPressed = joystick.Down && !joyDownWasDown;
         joyUpWasDown = joystick.Up;
         joyDownWasDown = joystick.Down;
-        bool joyPausePressed = joystick.Pause && !joyPauseWasDown;   // pause button: one tick on press (like Esc)
-        joyPauseWasDown = joystick.Pause;
+        bool pauseDown = controllers.Any(c => c.Pause);
+        bool pausePressed = pauseDown && !pauseWasDown;
+        pauseWasDown = pauseDown;
         if (inMenu)
         {
             MenuChoice choice = menu.Update(upPressed || joyUpPressed, downPressed || joyDownPressed, enterPressed || joyReleased);
@@ -102,7 +107,6 @@ public partial class Form1 : Form
             downPressed = false;
             enterPressed = false;
             mPressed = false;
-            escPressed = false;
             fPressed = false;
 
             if (choice == MenuChoice.Play)
@@ -119,15 +123,14 @@ public partial class Form1 : Form
             return;
         }
         bool wasPaused = game.Phase == Phase.Paused;
-        game.Update(leftheld || joystick.Left, rightheld || joystick.Right, upheld || joystick.Up, downheld || joystick.Down, spaceHeld || joystick.Button, fPressed || joyReleased, escPressed || joyPausePressed, ClientSize.Width, ClientSize.Height);
+        game.Update(controllers.Any(c => c.Left), controllers.Any(c => c.Right), controllers.Any(c => c.Up), controllers.Any(c => c.Down), controllers.Any(c => c.Fire), fPressed || joyReleased, pausePressed, ClientSize.Width, ClientSize.Height);
 
         if (!wasPaused && game.Phase == Phase.Paused)
         {
-            pauseMenu.Reset();   // just opened: highlight "Resume"
+            pauseMenu.Reset();
         }
         else if (wasPaused && game.Phase == Phase.Paused)
         {
-            // Same controls as the start menu: up/down to move, Enter or stick-button release to select
             MenuChoice choice = pauseMenu.Update(upPressed || joyUpPressed, downPressed || joyDownPressed, enterPressed || joyReleased);
             if (choice == MenuChoice.Resume) game.TogglePause();
             else if (choice == MenuChoice.Restart) StartNewGame();
@@ -138,7 +141,6 @@ public partial class Form1 : Form
             game.ResumeAfterControllerLost();
         }
         fPressed = false;
-        escPressed = false;
         enterPressed = false;
         upPressed = false;
         downPressed = false;
@@ -169,7 +171,7 @@ public partial class Form1 : Form
             DrawFuelBar(e.Graphics, tank);
 
         if (game.Phase == Phase.Paused)
-            pauseMenu.Draw(e.Graphics, ClientSize.Width, ClientSize.Height);   // drawn last so it sits on top
+            pauseMenu.Draw(e.Graphics, ClientSize.Width, ClientSize.Height);
     }
 
     void DrawFuelBar(Graphics g, Tank t)
@@ -180,8 +182,7 @@ public partial class Form1 : Form
     }
     void Form1_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Left) leftheld = true;
-        if (e.KeyCode == Keys.Right) rightheld = true;
+        keyboard.SetKey(e.KeyCode, true);
         if (e.KeyCode == Keys.Up)
         {
             if (!upheld) upPressed = true;
@@ -195,33 +196,23 @@ public partial class Form1 : Form
         if (e.KeyCode == Keys.Enter) enterPressed = true;
         if (e.KeyCode == Keys.M) mPressed = true;
 
-        if (e.KeyCode == Keys.Space) spaceHeld = true;
         if (e.KeyCode == Keys.F)
         {
             if (!fHeld) fPressed = true;
             fHeld = true;
         }       
         if (e.KeyCode == Keys.R) rHeld = true;
-        
-        if (e.KeyCode == Keys.Escape)
-        {
-            if (!escHeld) escPressed = true;
-            escHeld = true;
-        }
 
 
     }
     void Form1_KeyUp(object? sender, KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Left) leftheld = false;
-        if (e.KeyCode == Keys.Right) rightheld = false;
+        keyboard.SetKey(e.KeyCode, false);
         if (e.KeyCode == Keys.Up) upheld = false;
         if (e.KeyCode == Keys.Down) downheld = false;
 
-        if (e.KeyCode == Keys.Space) spaceHeld = false;
         if (e.KeyCode == Keys.F) fHeld = false;
         if (e.KeyCode == Keys.R) rHeld = false;
-        if (e.KeyCode == Keys.Escape) escHeld = false;
 
 
     }

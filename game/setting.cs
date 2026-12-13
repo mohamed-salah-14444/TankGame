@@ -52,16 +52,16 @@ static class Setting
     public const int MenuButtonHeight = 70;
     public const int MenuButtonGap = 25;
 
-    public const string ComPort = "COM7";       // change to your ESP32's port (Device Manager)
-    public const int BaudRate = 115200;         // must equal Serial.begin on the ESP32
-    public const int SerialReadTimeoutMs = 20;  // how long one ReadLine may wait
-    public const int JoystickCenter = 2048;     // stick at rest (12-bit ADC)
-    public const int SignalTimeoutMs = 500;     // no good packet for this long = controller lost
-    public const int ReconnectIntervalMs = 1000; // how often to try to open the port again
-    public const int HudY = 20;                 // top of the phase / turn box
+    public const string ComPort = "COM7";
+    public const int BaudRate = 115200;
+    public const int SerialReadTimeoutMs = 20;
+    public const int JoystickCenter = 2048;
+    public const int SignalTimeoutMs = 500;
+    public const int ReconnectIntervalMs = 1000;
+    public const int HudY = 20;
     public const int HudWidth = 360;
     public const int HudHeight = 80;
-    public const int JoystickDeadZone = 600;    // how far from the centre before it counts as "pushed"
+    public const int JoystickDeadZone = 600;
 
 
     public const int GrenadeCount = 5;

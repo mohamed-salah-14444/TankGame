@@ -4,7 +4,6 @@ enum MenuChoice { None, Play, Exit, Resume, Restart, MainMenu }
 
 class Menu
 {
-    // One class, two menus: the start menu and the pause menu are both a Menu with different items.
     readonly string title;
     readonly string[] items;
     readonly MenuChoice[] choices;
@@ -18,10 +17,8 @@ class Menu
         this.choices = choices;
     }
 
-    // Put the highlight back on the first item (used each time the pause menu opens)
     public void Reset() => selected = 0;
 
-    // up / down / enter are one-tick "just pressed" flags from the form.
     public MenuChoice Update(bool up, bool down, bool enter)
     {
         if (up) selected = (selected - 1 + items.Length) % items.Length;

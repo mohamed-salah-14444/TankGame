@@ -2,8 +2,6 @@ using System.Diagnostics;
 
 namespace TankGame;
 
-// Writes one line per event to game.log (next to the .exe). Used for state changes,
-// controller problems and crashes. Logging must NEVER crash the game.
 static class Logger
 {
     static readonly string filePath = Path.Combine(AppContext.BaseDirectory, "game.log");
@@ -20,7 +18,6 @@ static class Logger
         }
         catch (IOException ex)
         {
-            // File locked: skip this line, but leave a trace in the debug output
             Debug.WriteLine($"Logger could not write: {ex.Message}");
         }
     }

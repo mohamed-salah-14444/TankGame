@@ -1,29 +1,23 @@
 namespace TankGame;
- public  class Bullet
+
+ class Bullet : Projectile
 {
-    public double X { get; private set; }
-    public double Y { get; private set; }
-    public double VX { get; private set; }
-    public double VY { get; private set; }
-    public bool BulletActive { get; private set; }
-    public bool HitGround { get; private set; }
+    private bool heavy;
     public PointF ImpactPoint { get; private set; }
-    public float Radius{ get; private set; } 
-    public double currentWeight { get; private set; } 
+    public override float Radius => heavy ? Setting.Bullet2Radius : Setting.Bullet1Radius;
+    protected override double Gravity => heavy ? Setting.weight2 : Setting.weight1;
+    public override int Damage => heavy ? Setting.HeavyHitDamage : Setting.HitDamage;
     public Color BulletColor { get; private set; }
 
     public void Fire(PointF start, double angleDeg, double power, bool Heavy)
     {
+        heavy = Heavy;
         if (Heavy)
         {
-            Radius = Setting.Bullet2Radius;
-            currentWeight = Setting.weight2;
             BulletColor = Color.HotPink;
         }
         else
         {
-            Radius = Setting.Bullet1Radius;
-            currentWeight = Setting.weight1;
             BulletColor = Color.LightBlue;
         }
         X = start.X;
@@ -33,29 +27,29 @@ namespace TankGame;
         VX = power * Math.Cos(angleRad);
         VY = -power * Math.Sin(angleRad);
 
-        BulletActive = true;
+        Active = true;
         HitGround = false;
     }
 
-public void Update(int windowWidth, int windowHeight)
+public override void Update(int windowWidth, int windowHeight)
 {
-    if (!BulletActive) return;
+    if (!Active) return;
 
     for (int i = 0; i < Setting.BulletSubSteps; i++)
     {
         X += VX / Setting.BulletSubSteps;
         Y += VY / Setting.BulletSubSteps;
-        VY += currentWeight / Setting.BulletSubSteps;
+        VY += Gravity / Setting.BulletSubSteps;
 
         if (X < 0 || X >= windowWidth || Y >= windowHeight)
         {
-            BulletActive = false;
+            Active = false;
             break;
         }
 
         if (Y >= Ground.GetHeight((int)X))
         {
-            BulletActive = false;
+            Active = false;
             HitGround = true;
             ImpactPoint = new PointF((float)X, (float)Y);
             break;
@@ -65,9 +59,9 @@ public void Update(int windowWidth, int windowHeight)
 
 
 
-    public void Draw(Graphics g)
+    public override void Draw(Graphics g)
     {
-        if (BulletActive)
+        if (Active)
         {
             using var brush = new SolidBrush(BulletColor);
             float radius = Radius; 
@@ -76,27 +70,33 @@ public void Update(int windowWidth, int windowHeight)
     }
 
 
-   public static List<PointF> GetTrajectory(float startX, float starty, double angleDeg, double power, int windowWidth)
+    public static List<PointF> GetTrajectory(float startX, float startY, double angleDeg, double power, double gravity, int windowWidth)
     {
-    var points = new List<PointF>();
-    double angleRad = angleDeg * Math.PI / 180;
-    double vx = power * Math.Cos(angleRad);
-    double vy = -power * Math.Sin(angleRad);
-    double x = startX;
-    double y = starty;
-    const double gravity = Setting.weight1;
-    points.Add(new PointF((float)x, (float)y));
+        var points = new List<PointF>();
+        double angleRad = angleDeg * Math.PI / 180;
+        double vx = power * Math.Cos(angleRad);
+        double vy = -power * Math.Sin(angleRad);
+        double x = startX;
+        double y = startY;
+        points.Add(new PointF((float)x, (float)y));
 
-    while (x >= 0 && x < windowWidth && y <  Ground.GetHeight((int)x))
+        bool landed = false;
+        while (!landed)
         {
-            x += vx;
-            y += vy;
-            vy += gravity; 
-            points.Add(new PointF((float)x, (float)y));
+            for (int i = 0; i < Setting.BulletSubSteps; i++)
+            {
+                x += vx / Setting.BulletSubSteps;
+                y += vy / Setting.BulletSubSteps;
+                vy += gravity / Setting.BulletSubSteps;
 
-            if (x >= 0 && x < windowWidth && y >= Ground.GetHeight((int)x))
-                break;
+                if (x < 0 || x >= windowWidth || y >= Ground.GetHeight((int)x))
+                {
+                    landed = true;
+                    break;
+                }
+            }
+            points.Add(new PointF((float)x, (float)y));
         }
-    return points;
+        return points;
     }
 }

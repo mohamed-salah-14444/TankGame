@@ -1,6 +1,5 @@
 namespace TankGame;
 
-// One explosion flash: grows and fades out over Setting.ExplosionDuration ticks.
 class Flash
 {
     public float X { get; }

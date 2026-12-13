@@ -25,7 +25,7 @@ static class PacketParser
         line = line.Trim();
 
         string[] fields = line.Split(',');
-        if (fields.Length != 4)   // X,Y,Button,Pause
+        if (fields.Length != 4)
         {
             return Drop();
         }
