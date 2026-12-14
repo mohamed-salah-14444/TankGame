@@ -1,5 +1,5 @@
 namespace TankGame;
- class Ground
+static class Ground
 {
     public static int[] Heights { get; private set; } = Array.Empty<int>();
 
