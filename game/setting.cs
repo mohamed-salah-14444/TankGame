@@ -35,6 +35,8 @@ static class Setting
     public const int TiltReach = 40;
     public const double MaxTilt = 90;
     public const int BulletSubSteps = 4;
+    public const int StepMs = 20;
+    public const int MaxStepsPerTick = 5;
     public const int ExplosionRadius = 50;
     public const int ExplosionDuration = 20;
     

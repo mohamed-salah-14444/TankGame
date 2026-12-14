@@ -38,6 +38,10 @@ public partial class Form1 : Form
     private const int amplitude = 60;
 
     System.Windows.Forms.Timer gametimer = new System.Windows.Forms.Timer();
+    System.Diagnostics.Stopwatch stepClock = new System.Diagnostics.Stopwatch();
+    double leftoverMs = 0;
+    bool fireQueued = false;
+    bool pauseQueued = false;
 
     void StartNewGame()
     {
@@ -48,6 +52,9 @@ public partial class Form1 : Form
         tank2 = new Tank(1650, 0, Setting.TankWidth, Setting.TankHeight, 180, Setting.StartHP, Color.Red);
 
         game = new Game(tank1, tank2);
+        leftoverMs = 0;
+        fireQueued = false;
+        pauseQueued = false;
 
         ReleaseKeys();
     }
@@ -65,7 +72,7 @@ public partial class Form1 : Form
     {
         InitializeComponent();
         DoubleBuffered = true;
-        gametimer.Interval = 20;
+        gametimer.Interval = Setting.StepMs;
         gametimer.Tick += GameTimer_Tick;
         ClientSize = new Size(1750, 800);
 
@@ -83,12 +90,15 @@ public partial class Form1 : Form
         StartNewGame();
         joystick.Open();
 
+        stepClock.Start();
         gametimer.Start();
         FormClosed += (s, e) => joystick.Close();  
 
     }
     void GameTimer_Tick(object? sender, EventArgs e)
     {
+        double elapsedMs = stepClock.Elapsed.TotalMilliseconds;
+        stepClock.Restart();
         joystick.Update();
         if (joystick.JustLost) game.EnterControllerLost();
         bool joyReleased = joyButtonWasDown && !joystick.Button;
@@ -119,11 +129,26 @@ public partial class Form1 : Form
                 Close();
                 return;
             }
+            leftoverMs = 0;
             Invalidate();
             return;
         }
         bool wasPaused = game.Phase == Phase.Paused;
-        game.Update(controllers.Any(c => c.Left), controllers.Any(c => c.Right), controllers.Any(c => c.Up), controllers.Any(c => c.Down), controllers.Any(c => c.Fire), fPressed || joyReleased, pausePressed, ClientSize.Width, ClientSize.Height);
+        if (game.Phase == Phase.Aiming || game.Phase == Phase.Charging)
+            fireQueued |= fPressed || joyReleased;
+        pauseQueued |= pausePressed;
+        leftoverMs += elapsedMs;
+        int steps = 0;
+        while (leftoverMs >= Setting.StepMs && steps < Setting.MaxStepsPerTick)
+        {
+            game.Update(controllers.Any(c => c.Left), controllers.Any(c => c.Right), controllers.Any(c => c.Up), controllers.Any(c => c.Down), controllers.Any(c => c.Fire), fireQueued, pauseQueued, ClientSize.Width, ClientSize.Height);
+            fireQueued = false;
+            pauseQueued = false;
+            leftoverMs -= Setting.StepMs;
+            steps++;
+        }
+        if (steps == Setting.MaxStepsPerTick)
+            leftoverMs = 0;
 
         if (!wasPaused && game.Phase == Phase.Paused)
         {
